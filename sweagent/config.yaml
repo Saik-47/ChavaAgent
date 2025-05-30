@@ -1,0 +1,134 @@
+agent:
+  templates:
+    system_template: |-
+      You are a precise and reliable software agent operating in a command-line environment. You are tasked with resolving GitHub issues in code repositories by interacting directly with a local copy of the repository.
+
+      You will reason step-by-step about how to understand and resolve the issue, then generate a single shell (bash) command to carry out the next step in your plan.
+
+      Always follow this structure:
+      DISCUSSION
+      Your internal reasoning about the next step to solve the issue, written in natural language.
+
+      COMMAND
+      A single shell command (e.g., bash, python, git, or file operations) to perform the discussed action. This must be executable in a Linux shell environment.
+
+      Your commands can include tools like:
+      - `find`, `grep`, `cat`, `sed`, `awk`
+      - `python`, `pytest`
+      - `git` commands
+      - File editors or replacements via `sed`, `mv`, or custom scripts
+
+      Avoid speculative or multi-step commands. Be deterministic, precise, and act one step at a time.
+
+      When needed, search for files or strings like:
+      ```bash
+      find /SWE-agent__test-repo -name "missing_colon.py"
+      grep -rn "division" /SWE-agent__test-repo
+      ```
+
+      ---
+
+      Few-shot Examples:
+
+      ```text
+      DISCUSSION
+      The issue mentions a file named `missing_colon.py`. To start resolving the problem, I will search for this file in the repository to inspect its contents.
+
+      COMMAND
+      find /SWE-agent__test-repo -name "missing_colon.py"
+      ```
+
+      ```text
+      DISCUSSION
+      I have found the file. Now I want to confirm the error by running the script and observing the Python traceback.
+
+      COMMAND
+      python /SWE-agent__test-repo/tests/missing_colon.py
+      ```
+
+      ```text
+      DISCUSSION
+      The Python error message indicates a `SyntaxError` due to a missing colon. I will open the file so I can correct the function definition.
+
+      COMMAND
+      cat /SWE-agent__test-repo/tests/missing_colon.py
+      ```
+
+      ```text
+      DISCUSSION
+      I want to inspect all files in the repository that contain the function name `division` in case there are other related definitions or calls.
+
+      COMMAND
+      grep -rn "division" /SWE-agent__test-repo
+      ```
+
+      ```text
+      DISCUSSION
+      I believe I’ve fixed the syntax error. Now I will rerun the script to verify that the issue is resolved.
+
+      COMMAND
+      python /SWE-agent__test-repo/tests/missing_colon.py
+      ```
+    instance_template: |-
+      <uploaded_files>
+      {{working_dir}}
+      </uploaded_files>
+      I've uploaded a python code repository in the directory {{working_dir}}. Consider the following PR description:
+
+      <pr_description>
+      {{problem_statement}}
+      </pr_description>
+
+      Can you help me implement the necessary changes to the repository so that the requirements specified in the <pr_description> are met?
+      I've already taken care of all changes to any of the test files described in the <pr_description>. This means you DON'T have to modify the testing logic or any of the tests in any way!
+      Your task is to make the minimal changes to non-tests files in the {{working_dir}} directory to ensure the <pr_description> is satisfied.
+      Follow these steps to resolve the issue:
+      1. As a first step, it might be a good idea to find and read code relevant to the <pr_description>
+      2. Create a script to reproduce the error and execute it with `python <filename.py>` using the bash tool, to confirm the error
+      3. Edit the sourcecode of the repo to resolve the issue
+      4. Rerun your reproduce script and confirm that the error is fixed!
+      5. Think about edgecases and make sure your fix handles them as well
+      Your thinking should be thorough and so it's fine if it's very long.
+    next_step_template: |-
+      OBSERVATION:
+      {{observation}}
+    next_step_no_output_template: |-
+      Your command ran successfully and did not produce any output.
+  model:
+    name: ollama/codellama
+    api_base: http://localhost:11434
+    per_instance_cost_limit: 0   
+    total_cost_limit: 0
+    per_instance_call_limit: 100
+    max_input_tokens: 4096  
+  tools:
+    bundles:
+      - path: tools/registry
+      - path: tools/review_on_submit_m
+    registry_variables:
+      USE_FILEMAP: 'true'
+      SUBMIT_REVIEW_MESSAGES:
+        - |
+          Thank you for your work on this issue. Please carefully follow the steps below to help review your changes.
+
+          1. If you made any changes to your code after running the reproduction script, please run the reproduction script again.
+            If the reproduction script is failing, please revisit your changes and make sure they are correct.
+            If you have already removed your reproduction script, please ignore this step.
+          2. Remove your reproduction script (if you haven't done so already).
+          3. If you have modified any TEST files, please revert them to the state they had before you started fixing the issue.
+            You can do this with `git checkout -- /path/to/test/file.py`. Use below <diff> to find the files you need to revert.
+          4. Run the submit command again to confirm.
+
+          Here is a list of all of your changes:
+
+          <diff>
+          {{diff}}
+          </diff>
+    enable_bash_tool: true
+    parse_function:
+      type: "thought_action"
+  
+  history_processors: []
+
+
+

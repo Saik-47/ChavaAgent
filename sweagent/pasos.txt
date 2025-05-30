@@ -1,0 +1,26 @@
+pasos 
+Guia
+https://swe-agent.com/latest/installation/source/
+
+aqwuí pega los pasos 
+besos bye 
+instalar docker
+crear config.yaml
+git clone https://github.com/SWE-agent/SWE-agent.git
+python -m pip install --upgrade pip && pip install --editable .
+pip install requierements.txt
+
+pip install swe-rex
+
+sweagent run --agent.model.name=openai/gpt-4  --agent.model.llm_api_base_url=http://localhost:11434  --agent.model.llm_model_name=codellama:7b  --env.repo.github_url=https://github.com/SWE-agent/test-repo --problem_statement.github_url=https://github.com/SWE-agent/test-repo/issues/1
+
+
+sweagent run --env.repo.github_url=https://github.com/SWE-agent/test-repo --problem_statement.github_url=https://github.com/SWE-agent/test-repo/issues/1 --config config.yaml
+
+sweagent run 
+  --env.repo.github_url=https://github.com/SWE-agent/test-repo 
+  --problem_statement.github_url=https://github.com/SWE-agent/test-repo/issues/1 
+  --config config.yaml 
+  --log-level=debug
+
+ sweagent run --env.repo.github_url=https://github.com/SWE-agent/test-repo   --problem_statement.text="Hey, can you fix all the bugs?"
